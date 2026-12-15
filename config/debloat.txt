@@ -44,6 +44,8 @@ system/system/app/BBCAgent
 system/system/app/McRegistry
 system/system/app/RootPA
 system/system/app/SecurityProviderSEC
+# Samsung VoLTE Video Engine persistent service (SELinux addService denied on non-Samsung vendor -> RescueParty reboot)
+system/system/app/sveservice
 
 # Galaxy A16 AMOLED / UDFPS / UWB overlays
 product/overlay/*a16*
