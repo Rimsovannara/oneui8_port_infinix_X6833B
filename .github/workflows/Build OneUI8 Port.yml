@@ -102,6 +102,9 @@ jobs:
           find "$TOOLS_DIR/erofs" -type f -name 'extract.erofs' -exec cp {} "$TOOLS_DIR/extract.erofs" \;
           find "$TOOLS_DIR/erofs" -type f -name 'mkfs.erofs' -exec cp {} "$TOOLS_DIR/mkfs.erofs" \;
           chmod +x "$TOOLS_DIR/extract.erofs" "$TOOLS_DIR/mkfs.erofs"
+
+          command -v java >/dev/null 2>&1 || sudo apt-get install -y openjdk-17-jre-headless
+          curl -fsSL "https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar" -o "$TOOLS_DIR/apktool.jar"
           ls -lh "$TOOLS_DIR"
 
       - name: Extract official VNDK 31 APEX from Google AOSP reference GSI
@@ -231,6 +234,7 @@ jobs:
             --repo-dir "${GITHUB_WORKSPACE}" \
             --build-tools-dir "$TOOLS_DIR/build-tools" \
             --vndk31-apex "$WORK_DIR/com.android.vndk.v31.apex" \
+            --apktool-jar "$TOOLS_DIR/apktool.jar" \
             --donor-version "${DONOR_PDA}" \
             $EXTRA_ARGS
           rm -f "$WORK_DIR/com.android.vndk.v31.apex"

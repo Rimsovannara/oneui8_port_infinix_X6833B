@@ -872,6 +872,21 @@ def sanitize_selinux_contexts_and_rc(work_dir: Path, repo_dir: Path, stats: dict
             write_lines(plat_pc, pc_lines)
             log(f"Added {len(added_prop_contexts)} Samsung property context(s) to plat_property_contexts: {added_prop_contexts}")
 
+    # Allow SystemUI (platform_app) to write Samsung lockscreen/QS properties under SELinux Enforcing
+    # (prevents SystemUI RuntimeException crash on sys.locksecured & sys.tile.lazy_booted!).
+    sysext_pc = work_dir / "system_ext" / "etc" / "selinux" / "system_ext_property_contexts"
+    if sysext_pc.is_file():
+        spc_lines = load_lines(sysext_pc)
+        spc_text = "\n".join(spc_lines)
+        sysui_prop_type = "aod_prop" if "aod_prop" in defined else "config_prop"
+        for prop_key in ("sys.locksecured", "sys.tile.lazy_booted"):
+            if not re.search(rf"^{re.escape(prop_key)}\s+", spc_text, flags=re.M):
+                spc_lines.append(f"{prop_key}\tu:object_r:{sysui_prop_type}:s0 exact string")
+                added_prop_contexts.append(f"system_ext:{prop_key}->{sysui_prop_type}")
+        if any(x.startswith("system_ext:") for x in added_prop_contexts):
+            write_lines(sysext_pc, spc_lines)
+            log(f"Added SystemUI writable properties to system_ext_property_contexts ({sysui_prop_type})")
+
     stats["selinux_property_contexts_remapped"] = prop_remapped
     stats["selinux_seapp_contexts_remapped"] = seapp_remapped
     stats["selinux_other_contexts_remapped"] = other_ctx_remapped
@@ -1059,12 +1074,120 @@ def sync_erofs_configs(
     return fs_cfg, fc_cfg
 
 
+def patch_battery_online_in_services(work_dir: Path, apktool_jar: Path | None, stats: dict) -> None:
+    """Fix One UI '⚡0' battery icon & 'Not charging (incompatible charger)' popup on non-Samsung HALs.
+
+    On Infinix X6833B (standard AOSP/MTK health HAL without vendor.samsung.hardware.health),
+    SehHealthInfo.batteryOnline remains 0 (BatteryManager.BATTERY_ONLINE_INCOMPATIBLE_CHARGER),
+    which makes One UI SystemUI show '⚡0' and pop up 'The connected charger is incompatible'.
+    Patch BatteryService.processValuesLocked() to derive standard BATTERY_ONLINE_* (NONE=1, TA=3,
+    USB=4, WIRELESS=10) from mPlugType whenever batteryOnline == 0, and remove stale services.odex/vdex.
+    """
+    services_jar = work_dir / "system" / "system" / "framework" / "services.jar"
+    if not apktool_jar or not apktool_jar.is_file() or not services_jar.is_file():
+        stats["battery_online_patched"] = False
+        return
+
+    tmp_root = work_dir / "_services_patch_tmp"
+    dec_dir = tmp_root / "dec"
+    rebuilt_jar = tmp_root / "services_rebuilt.jar"
+    if tmp_root.exists():
+        shutil.rmtree(tmp_root)
+    tmp_root.mkdir(parents=True, exist_ok=True)
+
+    try:
+        subprocess.run(
+            ["java", "-jar", str(apktool_jar), "d", "-f", "--no-res", "-o", str(dec_dir), str(services_jar)],
+            check=True,
+        )
+        bs_smali = dec_dir / "smali" / "com" / "android" / "server" / "BatteryService.smali"
+        if not bs_smali.is_file():
+            raise RuntimeError(f"BatteryService.smali not found in {dec_dir}")
+
+        src = bs_smali.read_text(encoding="utf-8")
+        anchor_rx = re.compile(
+            r"(    iget-object (?P<seh>v\d+), (?P<this>v\d+), Lcom/android/server/BatteryService;->mSehHealthInfo:Lvendor/samsung/hardware/health/SehHealthInfo;\s+"
+            r"invoke-static \{(?P=seh)\}, Lcom/android/server/BatteryService;->plugType\(Lvendor/samsung/hardware/health/SehHealthInfo;\)I\s+"
+            r"move-result (?P<plug>v\d+)\s+"
+            r"iput (?P=plug), (?P=this), Lcom/android/server/BatteryService;->mPlugType:I)"
+        )
+        m = anchor_rx.search(src)
+        if not m:
+            raise RuntimeError("Failed to locate mPlugType anchor in BatteryService.processValuesLocked")
+
+        seh = m.group("seh")
+        plug = m.group("plug")
+        inject = (
+            f"{m.group(1)}\n\n"
+            f"    iget v2, {seh}, Lvendor/samsung/hardware/health/SehHealthInfo;->batteryOnline:I\n\n"
+            f"    if-nez v2, :cond_x6833b_online_ok\n\n"
+            f"    const/4 v2, 0x1\n\n"
+            f"    const/4 v5, 0x1\n\n"
+            f"    if-ne {plug}, v5, :cond_x6833b_chk_usb\n\n"
+            f"    const/4 v2, 0x3\n\n"
+            f"    goto :cond_x6833b_set_online\n\n"
+            f"    :cond_x6833b_chk_usb\n"
+            f"    const/4 v5, 0x2\n\n"
+            f"    if-ne {plug}, v5, :cond_x6833b_chk_wl\n\n"
+            f"    const/4 v2, 0x4\n\n"
+            f"    goto :cond_x6833b_set_online\n\n"
+            f"    :cond_x6833b_chk_wl\n"
+            f"    const/4 v5, 0x4\n\n"
+            f"    if-ne {plug}, v5, :cond_x6833b_set_online\n\n"
+            f"    const/16 v2, 0xa\n\n"
+            f"    :cond_x6833b_set_online\n"
+            f"    iput v2, {seh}, Lvendor/samsung/hardware/health/SehHealthInfo;->batteryOnline:I\n\n"
+            f"    :cond_x6833b_online_ok"
+        )
+        bs_smali.write_text(src[: m.start()] + inject + src[m.end() :], encoding="utf-8")
+
+        subprocess.run(
+            ["java", "-jar", str(apktool_jar), "b", "-f", "-o", str(rebuilt_jar), str(dec_dir)],
+            check=True,
+        )
+
+        with zipfile.ZipFile(rebuilt_jar, "r") as zr:
+            new_dex = zr.read("classes.dex")
+
+        patched_jar = tmp_root / "services_patched.jar"
+        with zipfile.ZipFile(services_jar, "r") as zin, zipfile.ZipFile(patched_jar, "w") as zout:
+            for item in zin.infolist():
+                if item.filename == "classes.dex":
+                    zi = zipfile.ZipInfo(item.filename, date_time=item.date_time)
+                    zi.compress_type = item.compress_type
+                    zout.writestr(zi, new_dex)
+                else:
+                    zout.writestr(item, zin.read(item.filename))
+        shutil.copy2(patched_jar, services_jar)
+
+        # Remove stale precompiled oat/vdex/prof for services.jar so ART compiles patched bytecode
+        fw_dir = services_jar.parent
+        removed_oat: list[str] = []
+        for stale in (
+            fw_dir / "oat" / "arm64" / "services.odex",
+            fw_dir / "oat" / "arm64" / "services.vdex",
+            fw_dir / "oat" / "arm64" / "services.art",
+            fw_dir / "services.jar.prof",
+            fw_dir / "services.jar.bprof",
+        ):
+            if stale.exists():
+                stale.unlink()
+                removed_oat.append(stale.name)
+
+        log(f"Patched BatteryService.processValuesLocked() batteryOnline fallback in services.jar (removed oat: {removed_oat})")
+        stats["battery_online_patched"] = True
+        stats["services_oat_removed"] = removed_oat
+    finally:
+        shutil.rmtree(tmp_root, ignore_errors=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--work-dir", required=True, type=Path)
     ap.add_argument("--repo-dir", required=True, type=Path)
     ap.add_argument("--build-tools-dir", type=Path, default=None)
     ap.add_argument("--vndk31-apex", type=Path, default=None)
+    ap.add_argument("--apktool-jar", type=Path, default=None)
     ap.add_argument("--donor-version", default="SM-A165F-EUX")
     ap.add_argument("--skip-debloat", action="store_true")
     ap.add_argument("--performance-build", action="store_true")
@@ -1083,6 +1206,7 @@ def main() -> None:
     patch_vintf_vndk31(args.work_dir, args.vndk31_apex, stats, args.build_tools_dir)
     patch_libutils_for_kernel510(args.work_dir, stats)
     patch_surfaceflinger_for_hwc23(args.work_dir, stats)
+    patch_battery_online_in_services(args.work_dir, args.apktool_jar, stats)
     vib_lib = args.work_dir / "system" / "system" / "lib64" / "libvibratorservice.so"
     if vib_lib.exists():
         vib_patched = patch_vibrator_seh(vib_lib)
