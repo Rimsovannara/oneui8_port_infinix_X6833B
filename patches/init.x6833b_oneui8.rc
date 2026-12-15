@@ -14,6 +14,7 @@ on init
     write /dev/kmsg "ONEUI8_X6833B: init reached"
     setprop ro.adb.secure 0
     setprop ro.control_privapp_permissions log
+    setprop persist.sys.disable_rescue true
     setprop persist.logd.size 4M
 
     # Disable MTK sf.cpupolicy so SurfaceFlinger can use Cortex-A76 BIG cores
@@ -85,6 +86,9 @@ on boot
     start adbd
 
 on property:sys.boot_completed=1
+    setprop persist.sys.usb.config mtp,adb
+    setprop sys.usb.config mtp,adb
+    start adbd
     setprop sys.x6833b.post_boot 1
 
 on property:sys.x6833b.post_boot=1

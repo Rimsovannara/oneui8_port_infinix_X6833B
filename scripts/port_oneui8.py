@@ -230,6 +230,7 @@ def patch_props(
         "ro.debuggable": "0" if performance_build else "1",
         "ro.secure": "1",
         "persist.sys.usb.config": "mtp,adb",
+        "persist.sys.disable_rescue": "true",
         "ro.control_privapp_permissions": "log",
         "ro.vndk.version": "31",
         "ro.product.vndk.version": "31",
@@ -399,6 +400,17 @@ def patch_kernel510_init_shims(
     if rc_src.exists() and init_dir.exists():
         shutil.copy2(rc_src, init_dir / "init.x6833b_oneui8.rc")
         patched_rcs.append("system/system/etc/init/init.x6833b_oneui8.rc(added)")
+
+    idc_dir = work_dir / "system" / "system" / "usr" / "idc"
+    if idc_dir.exists():
+        (idc_dir / "mtk-tpd.idc").write_text(
+            "# Infinix Note 30 (X6833B) MediaTek internal capacitive touchscreen\n"
+            "device.internal = 1\n"
+            "touch.deviceType = touchScreen\n"
+            "touch.orientationAware = 1\n",
+            encoding="utf-8",
+        )
+        patched_rcs.append("system/system/usr/idc/mtk-tpd.idc(added)")
 
     if is_64bit_only:
         hw_init_dir = init_dir / "hw"
