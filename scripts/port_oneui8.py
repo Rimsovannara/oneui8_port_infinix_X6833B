@@ -1147,17 +1147,34 @@ def patch_battery_online_in_services(work_dir: Path, apktool_jar: Path | None, s
         )
 
         with zipfile.ZipFile(rebuilt_jar, "r") as zr:
-            new_dex = zr.read("classes.dex")
+            dex_names = sorted(
+                (n for n in zr.namelist() if re.fullmatch(r"classes\d*\.dex", n)),
+                key=lambda n: 1 if n == "classes.dex" else int(n[7:-4]),
+            )
+            if not dex_names:
+                raise RuntimeError("Rebuilt services.jar contains no classes*.dex entries")
+            rebuilt_dexes = {n: zr.read(n) for n in dex_names}
+
+        all_dex_blob = b"".join(rebuilt_dexes.values())
+        for required_cls in (
+            b"Lcom/android/server/BatteryService;",
+            b"Lcom/android/server/utils/TimingsTraceAndSlog;",
+        ):
+            if required_cls not in all_dex_blob:
+                raise RuntimeError(f"Rebuilt services.jar missing required class {required_cls!r} (dexes={dex_names})")
 
         patched_jar = tmp_root / "services_patched.jar"
+        orig_dex_date = (2009, 1, 1, 0, 0, 0)
         with zipfile.ZipFile(services_jar, "r") as zin, zipfile.ZipFile(patched_jar, "w") as zout:
             for item in zin.infolist():
-                if item.filename == "classes.dex":
-                    zi = zipfile.ZipInfo(item.filename, date_time=item.date_time)
-                    zi.compress_type = item.compress_type
-                    zout.writestr(zi, new_dex)
-                else:
-                    zout.writestr(item, zin.read(item.filename))
+                if re.fullmatch(r"classes\d*\.dex", item.filename):
+                    orig_dex_date = item.date_time
+                    continue
+                zout.writestr(item, zin.read(item.filename))
+            for dex_name in dex_names:
+                zi = zipfile.ZipInfo(dex_name, date_time=orig_dex_date)
+                zi.compress_type = zipfile.ZIP_STORED
+                zout.writestr(zi, rebuilt_dexes[dex_name])
         shutil.copy2(patched_jar, services_jar)
 
         # Remove stale precompiled oat/vdex/prof for services.jar so ART compiles patched bytecode
@@ -1174,8 +1191,12 @@ def patch_battery_online_in_services(work_dir: Path, apktool_jar: Path | None, s
                 stale.unlink()
                 removed_oat.append(stale.name)
 
-        log(f"Patched BatteryService.processValuesLocked() batteryOnline fallback in services.jar (removed oat: {removed_oat})")
+        log(
+            f"Patched BatteryService.processValuesLocked() batteryOnline fallback in services.jar "
+            f"(dexes={dex_names}, removed oat: {removed_oat})"
+        )
         stats["battery_online_patched"] = True
+        stats["services_dex_files"] = dex_names
         stats["services_oat_removed"] = removed_oat
     finally:
         shutil.rmtree(tmp_root, ignore_errors=True)
