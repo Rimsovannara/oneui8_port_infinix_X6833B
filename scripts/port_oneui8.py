@@ -412,6 +412,13 @@ def patch_kernel510_init_shims(
         )
         patched_rcs.append("system/system/usr/idc/mtk-tpd.idc(added)")
 
+    etc_dir = work_dir / "system" / "system" / "etc"
+    audio_fx = etc_dir / "audio_effects.xml"
+    audio_fx_sec = etc_dir / "audio_effects_sec.xml"
+    if audio_fx.exists() and not audio_fx_sec.exists():
+        shutil.copy2(audio_fx, audio_fx_sec)
+        patched_rcs.append("system/system/etc/audio_effects_sec.xml(from_audio_effects.xml)")
+
     if is_64bit_only:
         hw_init_dir = init_dir / "hw"
         for base_name in ("init", "drmserver"):
@@ -735,6 +742,18 @@ def sanitize_selinux_contexts_and_rc(work_dir: Path, repo_dir: Path, stats: dict
                     return m.group(0)
 
                 out.append(re.sub(r"\b(type|domain)=([^\s]+)", _fix_seapp, ln))
+            if sc.name == "plat_seapp_contexts" and not any("user=oem_*" in l for l in out):
+                # Samsung One UI assigns OEM UIDs 5000-5999 (oem_5004..oem_5026: scloud, scpm, sharelive/QuickShare,
+                # beaconmanager, ipsgeofence, cmh, etc.) whose seapp rules live in Samsung's vendor_seapp_contexts.
+                # Provide standard prefix rules so Zygote selinux_android_setcontext() succeeds on non-Samsung vendor.
+                out.extend([
+                    "user=oem_* seinfo=platform isPrivApp=true domain=priv_app type=privapp_data_file levelFrom=user",
+                    "user=oem_* seinfo=platform domain=platform_app type=app_data_file levelFrom=user",
+                    "user=oem_* isPrivApp=true domain=priv_app type=privapp_data_file levelFrom=user",
+                    "user=oem_* domain=untrusted_app type=app_data_file levelFrom=user",
+                ])
+                changed += 4
+                seapp_remapped.append("plat_seapp_contexts:added_user=oem_*_rules")
             if changed:
                 write_lines(sc, out)
                 log(f"Remapped {changed} undefined seapp context(s) in {sc.relative_to(work_dir).as_posix()}")
