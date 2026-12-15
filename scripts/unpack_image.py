@@ -83,9 +83,14 @@ def unpack_ext4(img_path: Path, part: str, out_dir: Path) -> None:
 
             root_st = os.lstat(mnt)
             root_mode = stat.S_IMODE(root_st.st_mode)
-            root_key = "/" if part == "system" else f"/{part}"
-            fs_lines.append(f"{root_key} {root_st.st_uid} {root_st.st_gid} {root_mode:04o}")
-            fc_lines.append(f"{root_key} {read_selinux_ctx(mnt)}")
+            root_ctx = read_selinux_ctx(mnt)
+            fs_lines.append(f"/ {root_st.st_uid} {root_st.st_gid} {root_mode:04o}")
+            fc_lines.append(f"/ {root_ctx}")
+            if part != "system":
+                fs_lines.append(f"/{part} {root_st.st_uid} {root_st.st_gid} {root_mode:04o}")
+                fc_lines.append(f"/{part} {root_ctx}")
+
+            ere_special = re.compile(r"([.\\+*?\[\]^$(){}|])")
 
             # Collect full metadata directly from mounted EXT4 before copying
             for cur_root, dirs, files in os.walk(mnt, followlinks=False):
@@ -105,7 +110,7 @@ def unpack_ext4(img_path: Path, part: str, out_dir: Path) -> None:
                         fs_lines.append(f"{key} {st.st_uid} {st.st_gid} {mode:04o} capabilities=0x{caps:x}")
                     else:
                         fs_lines.append(f"{key} {st.st_uid} {st.st_gid} {mode:04o}")
-                    fc_pat = "/" + re.escape(key.lstrip("/"))
+                    fc_pat = "/" + ere_special.sub(r"\\\1", key.lstrip("/"))
                     fc_lines.append(f"{fc_pat} {read_selinux_ctx(sp)}")
 
             # Copy tree without requiring root ownership in extracted work dir

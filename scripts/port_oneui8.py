@@ -899,8 +899,12 @@ def sync_erofs_configs(
         if hk in existing_fs and hk not in seen_keys:
             new_fs_lines.append(existing_fs[hk])
             seen_keys.add(hk)
-    if not new_fs_lines:
+    if "/" not in seen_keys:
+        new_fs_lines.insert(0, "/ 0 0 0755")
+        seen_keys.add("/")
+    if mount_point != "/" and mount_point not in seen_keys and mount_point.lstrip("/") not in seen_keys:
         new_fs_lines.append(f"{mount_point} 0 0 0755")
+        seen_keys.add(mount_point)
 
     matched_fs = 0
     fallback_fs = 0
