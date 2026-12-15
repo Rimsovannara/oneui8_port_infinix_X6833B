@@ -11,6 +11,17 @@ on early-init
     setprop ro.boot.warranty_bit 0
     setprop ro.warranty_bit 0
 
+# Prevent vendor boringssl_self_test (VNDK 31) from reboot-looping in early-init
+service boringssl_self_test32_vendor /vendor/bin/boringssl_self_test32
+    override
+    setenv BORINGSSL_SELF_TEST_CREATE_FLAG true
+    stdio_to_kmsg
+
+service boringssl_self_test64_vendor /vendor/bin/boringssl_self_test64
+    override
+    setenv BORINGSSL_SELF_TEST_CREATE_FLAG true
+    stdio_to_kmsg
+
 on init
     write /dev/kmsg "ONEUI8_X6833B: init reached"
     mkdir /metadata/st_2_init 0755 root root

@@ -375,8 +375,11 @@ def patch_kernel510_init_shims(
     ):
         if base.exists():
             for p in sorted(base.glob("*.rc")):
-                if "bpf" in p.name.lower() or p.name in ("apexd.rc", "netd.rc"):
+                if "bpf" in p.name.lower() or p.name in ("apexd.rc", "netd.rc", "vold.rc"):
                     rc_candidates.append(p)
+    hw_init_rc = work_dir / "system" / "system" / "etc" / "init" / "hw" / "init.rc"
+    if hw_init_rc.exists():
+        rc_candidates.append(hw_init_rc)
 
     patched_rcs: list[str] = []
     for rc in rc_candidates:
