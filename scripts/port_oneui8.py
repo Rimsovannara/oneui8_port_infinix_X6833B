@@ -780,10 +780,51 @@ def sanitize_selinux_contexts_and_rc(work_dir: Path, repo_dir: Path, stats: dict
                 write_lines(rc, out)
                 log(f"Removed {changed} undefined seclabel(s) in {rc.relative_to(work_dir).as_posix()}")
 
+    # Ensure every `socket <name>` declared in system/system_ext/product init/*.rc has an explicit
+    # file_contexts entry (Samsung ships napproxyd/imsd/perfmond/etc. in vendor_file_contexts;
+    # without them, init falls back to socket_device which SELinux enforcing denies, causing netd
+    # to fail NapProxyListener and restart zygote every 5s).
+    plat_fc = work_dir / "system" / "system" / "etc" / "selinux" / "plat_file_contexts"
+    added_socket_contexts: list[str] = []
+    if plat_fc.is_file():
+        known_fc_text = "\n".join(
+            cf.read_text(encoding="utf-8", errors="replace")
+            for cf in (
+                plat_fc,
+                work_dir / "system_ext" / "etc" / "selinux" / "system_ext_file_contexts",
+                work_dir / "product" / "etc" / "selinux" / "product_file_contexts",
+            )
+            if cf.is_file()
+        )
+        rc_sockets: set[str] = set()
+        for init_base in (
+            work_dir / "system" / "system" / "etc" / "init",
+            work_dir / "system_ext" / "etc" / "init",
+            work_dir / "product" / "etc" / "init",
+        ):
+            if not init_base.exists():
+                continue
+            for rc in sorted(init_base.rglob("*.rc")):
+                for ln in load_lines(rc):
+                    m_sock = re.match(r"^\s*socket\s+([A-Za-z0-9_.-]+)\s+", ln)
+                    if m_sock:
+                        rc_sockets.add(m_sock.group(1))
+        plat_fc_lines = load_lines(plat_fc)
+        for sock_name in sorted(rc_sockets):
+            sock_path = f"/dev/socket/{sock_name}"
+            if re.search(rf"^{re.escape(sock_path)}(?:\s|\()", known_fc_text, flags=re.M):
+                continue
+            plat_fc_lines.append(f"{sock_path}\tu:object_r:dnsproxyd_socket:s0")
+            added_socket_contexts.append(sock_name)
+        if added_socket_contexts:
+            write_lines(plat_fc, plat_fc_lines)
+            log(f"Added {len(added_socket_contexts)} missing init socket context(s) to plat_file_contexts: {added_socket_contexts}")
+
     stats["selinux_property_contexts_remapped"] = prop_remapped
     stats["selinux_seapp_contexts_remapped"] = seapp_remapped
     stats["selinux_other_contexts_remapped"] = other_ctx_remapped
     stats["rc_undefined_seclabels_removed"] = rc_seclabels_removed
+    stats["selinux_socket_contexts_added"] = added_socket_contexts
     return defined
 
 

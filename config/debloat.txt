@@ -9,6 +9,8 @@
 # REMOVES ONLY non-Samsung TEE/Knox crashers, Galaxy A16 AMOLED/hardware conflicts, & third-party ad stubs:
 
 # Samsung TEE / Knox / VaultKeeper / Proca / CASS / TIMA / HDM / FMM (crash on non-Samsung TrustZone!)
+system/system/bin/fabric_crypto
+system/system/etc/init/fabric_crypto*.rc
 system/system/bin/vaultkeeperd
 system/system/bin/proca*
 system/system/bin/cass*
