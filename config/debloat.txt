@@ -1,0 +1,86 @@
+# Official Samsung One UI (Galaxy A16 4G SM-A165F / MT6789) -> Infinix Note 30 (X6833B) Pruning
+# Paths are relative to extracted partition roots (system/system/, product/, system_ext/, optics/, prism/).
+#
+# PRESERVES 100% of authentic Samsung One UI experience:
+#   - One UI Home, Samsung SystemUI, Quick Panel, Lockscreen, Edge Panels, Modes & Routines,
+#     Samsung Gallery, Clock, Calculator, Calendar, My Files, Samsung Notes, Samsung Internet,
+#     Galaxy Themes, full Google Play Services (GMS), Play Store, all Global languages (Khmer + English)
+#
+# REMOVES ONLY non-Samsung TEE/Knox crashers, Galaxy A16 AMOLED/hardware conflicts, & third-party ad stubs:
+
+# Samsung TEE / Knox / VaultKeeper / Proca / CASS / TIMA / HDM / FMM (crash on non-Samsung TrustZone!)
+system/system/bin/vaultkeeperd
+system/system/bin/proca*
+system/system/bin/cass*
+system/system/bin/wsm_service
+system/system/etc/init/vaultkeeper*.rc
+system/system/etc/init/proca*.rc
+system/system/etc/init/cass*.rc
+system/system/etc/init/wsm*.rc
+system/system/etc/init/knox*.rc
+system/system/etc/init/tima*.rc
+system/system/etc/init/hdm*.rc
+system/system/etc/init/*ddar*.rc
+system/system/etc/init/*ucm*.rc
+system/system/etc/init/iccc*.rc
+system/system/priv-app/Fmm
+system/system/priv-app/KnoxGuard
+system/system/priv-app/KnoxEnrollment*
+system/system/priv-app/KLMSAgent
+system/system/priv-app/KPECore
+system/system/priv-app/SecurityLogAgent
+system/system/priv-app/KnoxMLDAP
+system/system/priv-app/KnoxPushManager
+system/system/priv-app/KnoxDesktopLauncher
+system/system/priv-app/SamsungPass*
+system/system/priv-app/SamsungWallet*
+system/system/priv-app/SPay*
+system/system/priv-app/AuthFramework
+system/system/priv-app/SKMSAgent*
+system/system/app/Knox*
+system/system/app/BBCAgent
+system/system/app/McRegistry
+system/system/app/RootPA
+system/system/app/SecurityProviderSEC
+
+# Galaxy A16 AMOLED / UDFPS / UWB overlays
+product/overlay/*a16*
+product/overlay/*Udfps*
+product/overlay/*udfps*
+product/overlay/*Uwb*
+system_ext/overlay/*a16*
+system_ext/overlay/*Udfps*
+system_ext/overlay/*Uwb*
+
+# Preloaded third-party sponsor stubs (keeps super budget lean & clean)
+system/system/app/FBAppManager_NS
+system/system/priv-app/FBInstaller_NS
+system/system/priv-app/FBServices
+system/system/app/Facebook*
+system/system/priv-app/Facebook*
+system/system/app/OneDrive_Samsung*
+system/system/priv-app/OneDrive_Samsung*
+system/system/app/LinkedIn*
+system/system/app/Microsoft*
+system/system/priv-app/Microsoft*
+system/system/app/Netflix*
+system/system/priv-app/Netflix*
+system/system/app/Spotify*
+system/system/app/YouTubeMusic*
+system/system/priv-app/Upday*
+system/system/priv-app/SamsungFree*
+system/system/priv-app/AREmoji*
+system/system/priv-app/AvatarEmoji*
+system/system/priv-app/LiveStickers*
+system/system/priv-app/BixbyVision*
+system/system/app/KidsHome*
+prism/app/*Facebook*
+prism/app/*TikTok*
+prism/app/*LinkedIn*
+prism/app/*Spotify*
+prism/app/*Netflix*
+prism/app/*Microsoft*
+prism/app/*OneDrive*
+prism/app/*Temu*
+prism/app/*Amazon*
+prism/preload/*
