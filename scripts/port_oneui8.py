@@ -1175,7 +1175,13 @@ def patch_battery_online_in_services(work_dir: Path, apktool_jar: Path | None, s
                 zi = zipfile.ZipInfo(dex_name, date_time=orig_dex_date)
                 zi.compress_type = zipfile.ZIP_STORED
                 zout.writestr(zi, rebuilt_dexes[dex_name])
-        shutil.copy2(patched_jar, services_jar)
+        aligned_jar = tmp_root / "services_aligned.jar"
+        zipalign_bin = shutil.which("zipalign")
+        if zipalign_bin:
+            subprocess.run([zipalign_bin, "-f", "-p", "4", str(patched_jar), str(aligned_jar)], check=True)
+            shutil.copy2(aligned_jar, services_jar)
+        else:
+            shutil.copy2(patched_jar, services_jar)
 
         # Remove stale precompiled oat/vdex/prof for services.jar so ART compiles patched bytecode
         fw_dir = services_jar.parent
