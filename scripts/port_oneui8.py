@@ -34,6 +34,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from patch_libutils_epoll import patch_libutils
 from patch_surfaceflinger_hwc import patch_surfaceflinger
+from patch_vibrator_seh import patch_vibrator_seh
 
 VNDK31_PACKAGE = "com.android.vndk.v31"
 ONEUI8_MAX_SDK = 37
@@ -1030,6 +1031,13 @@ def main() -> None:
     patch_vintf_vndk31(args.work_dir, args.vndk31_apex, stats, args.build_tools_dir)
     patch_libutils_for_kernel510(args.work_dir, stats)
     patch_surfaceflinger_for_hwc23(args.work_dir, stats)
+    vib_lib = args.work_dir / "system" / "system" / "lib64" / "libvibratorservice.so"
+    if vib_lib.exists():
+        vib_patched = patch_vibrator_seh(vib_lib)
+        log(f"Patched Samsung ISehVibrator AidlHalWrapper methods ({len(vib_patched)}): {vib_patched[:5]}...")
+        stats["vibrator_seh_patched"] = vib_patched
+    else:
+        stats["vibrator_seh_patched"] = []
     install_x6833b_overlays(args.work_dir, args.repo_dir, args.build_tools_dir, stats)
 
     extra_fs, extra_fc = load_extra_metadata(args.work_dir, merged_extra)
