@@ -263,9 +263,10 @@ jobs:
           COMP="${{ inputs.erofs_compression || 'lz4hc,9' }}"
           for part in system product system_ext; do
             MP=$(cat "$WORK_DIR/extracted/config/${part}_mount_point" 2>/dev/null || echo "/${part}")
-            echo "Repacking ${part}.img (EROFS -z${COMP}, --mount-point=${MP})..."
+            echo "Repacking ${part}.img (EROFS -z${COMP} -E noinline_data, --mount-point=${MP})..."
             "$TOOLS_DIR/mkfs.erofs" \
               -z"${COMP}" \
+              -E noinline_data \
               -T 1230768000 \
               --mount-point="${MP}" \
               --fs-config-file="$WORK_DIR/extracted/config/${part}_fs_config" \
