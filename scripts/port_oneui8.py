@@ -821,11 +821,32 @@ def sanitize_selinux_contexts_and_rc(work_dir: Path, repo_dir: Path, stats: dict
             write_lines(plat_fc, plat_fc_lines)
             log(f"Added {len(added_socket_contexts)} missing init socket context(s) to plat_file_contexts: {added_socket_contexts}")
 
+    # Ensure Samsung framework-written vendor/system properties missing from X6833B vendor_property_contexts
+    # are writable by system_server under SELinux Enforcing (prevents SemWifiApChipInfo RuntimeException crash!).
+    plat_pc = work_dir / "system" / "system" / "etc" / "selinux" / "plat_property_contexts"
+    added_prop_contexts: list[str] = []
+    if plat_pc.is_file():
+        pc_lines = load_lines(plat_pc)
+        pc_text = "\n".join(pc_lines)
+        samsung_extra_props = (
+            ("vendor.wifi.dualconcurrent.interface", "u:object_r:exported_system_prop:s0 exact string"),
+            ("persist.audio.sales_code", "u:object_r:audio_prop:s0 exact string"),
+            ("service.camera.running", "u:object_r:exported_system_prop:s0 exact string"),
+        )
+        for prop_key, prop_ctx in samsung_extra_props:
+            if not re.search(rf"^{re.escape(prop_key)}\s+", pc_text, flags=re.M):
+                pc_lines.append(f"{prop_key}\t{prop_ctx}")
+                added_prop_contexts.append(prop_key)
+        if added_prop_contexts:
+            write_lines(plat_pc, pc_lines)
+            log(f"Added {len(added_prop_contexts)} Samsung property context(s) to plat_property_contexts: {added_prop_contexts}")
+
     stats["selinux_property_contexts_remapped"] = prop_remapped
     stats["selinux_seapp_contexts_remapped"] = seapp_remapped
     stats["selinux_other_contexts_remapped"] = other_ctx_remapped
     stats["rc_undefined_seclabels_removed"] = rc_seclabels_removed
     stats["selinux_socket_contexts_added"] = added_socket_contexts
+    stats["selinux_property_contexts_added"] = added_prop_contexts
     return defined
 
 
