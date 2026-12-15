@@ -491,15 +491,16 @@ def patch_selinux_mapping_31(work_dir: Path, repo_dir: Path, stats: dict) -> Non
         if (se_dir / f"{part}_sepolicy.cil").exists():
             mp = se_dir / "mapping"
             mp.mkdir(parents=True, exist_ok=True)
+            # Empty Samsung's donor 31.0 mapping: Infinix X6833B vendor_sepolicy.cil never references
+            # Samsung system_ext/product 31.0 types, whereas Samsung's expandtypeattribute statements
+            # fail secilc (-2 / exit 254) against X6833B's vendor policy.
             cil_p = mp / "31.0.cil"
-            if not cil_p.exists():
-                cil_p.write_text("", encoding="utf-8")
-                injected.append(f"{part}/etc/selinux/mapping/31.0.cil")
+            cil_p.write_text("", encoding="utf-8")
+            injected.append(f"{part}/etc/selinux/mapping/31.0.cil(emptied)")
             if part == "system_ext":
                 comp_p = mp / "31.0.compat.cil"
-                if not comp_p.exists():
-                    comp_p.write_text("", encoding="utf-8")
-                    injected.append(f"{part}/etc/selinux/mapping/31.0.compat.cil")
+                comp_p.write_text("", encoding="utf-8")
+                injected.append(f"{part}/etc/selinux/mapping/31.0.compat.cil(emptied)")
 
     log(f"SELinux 31.0 mapping check: injected={injected}")
     stats["selinux_mapping_31_injected"] = injected
@@ -525,19 +526,18 @@ def patch_surfaceflinger_for_hwc23(work_dir: Path, stats: dict) -> None:
     candidates = [
         work_dir / "system" / "system" / "lib64" / "libsurfaceflinger.so",
         work_dir / "system_ext" / "lib64" / "libsurfaceflinger.so",
+        work_dir / "system" / "system" / "bin" / "surfaceflinger",
     ]
-    sf_lib = next((p for p in candidates if p.exists()), None)
-    if sf_lib is None:
-        log("WARN: libsurfaceflinger.so not found; skipping HWC 2.3 patch")
-        stats["surfaceflinger_patched"] = None
-        return
-    if patch_surfaceflinger(sf_lib):
-        rel = sf_lib.relative_to(work_dir).as_posix()
-        log(f"Patched {rel} for HWC 2.3 getDisplayConnectionType")
-        stats["surfaceflinger_patched"] = rel
-    else:
-        log(f"INFO: HidlComposer::getDisplayConnectionType not present in {sf_lib}; skipped")
-        stats["surfaceflinger_patched"] = "not_needed"
+    for sf_lib in candidates:
+        if not sf_lib.exists():
+            continue
+        if patch_surfaceflinger(sf_lib):
+            rel = sf_lib.relative_to(work_dir).as_posix()
+            log(f"Patched {rel} for HWC 2.3 getDisplayConnectionType")
+            stats["surfaceflinger_patched"] = rel
+            return
+    log("INFO: HidlComposer::getDisplayConnectionType not present in surfaceflinger binaries; skipped")
+    stats["surfaceflinger_patched"] = "not_needed"
 
 
 def install_x6833b_overlays(work_dir: Path, repo_dir: Path, build_tools_dir: Path | None, stats: dict) -> None:
