@@ -3,7 +3,6 @@
 
 on early-init
     write /dev/kmsg "ONEUI8_X6833B: early-init reached"
-    mkdir /metadata/st_1_early_init 0755 root root
     setprop ro.vendor.transsion.backlight_hal.optimization 1
     setprop ro.security.vaultkeeper.feature 0
     setprop ro.config.knox 0
@@ -24,7 +23,6 @@ service boringssl_self_test64_vendor /vendor/bin/boringssl_self_test64
 
 on init
     write /dev/kmsg "ONEUI8_X6833B: init reached"
-    mkdir /metadata/st_2_init 0755 root root
     setprop ro.adb.secure 0
     setprop ro.control_privapp_permissions log
     setprop persist.sys.disable_rescue true
@@ -81,29 +79,20 @@ on init
     setprop persist.vendor.mdlog.need_dump 0
     setprop persist.vendor.MB.wifisalog 0
 
-on early-fs
-    mkdir /metadata/st_3_early_fs 0755 root root
-
-on fs
-    mkdir /metadata/st_4_fs 0755 root root
-
 on post-fs
     write /dev/kmsg "ONEUI8_X6833B: post-fs reached"
-    mkdir /metadata/st_5_post_fs 0755 root root
-
-on late-fs
-    mkdir /metadata/st_6_late_fs 0755 root root
+    # Map Samsung's /dev/block/persistent FRP path to MT6789's /dev/block/by-name/frp (sdc6)
+    symlink /dev/block/by-name/frp /dev/block/persistent
 
 on post-fs-data
     write /dev/kmsg "ONEUI8_X6833B: post-fs-data reached"
-    mkdir /metadata/st_7_post_fs_data 0755 root root
+    symlink /dev/block/by-name/frp /dev/block/persistent
     setprop persist.sys.usb.config mtp,adb
     setprop sys.usb.config mtp,adb
     start adbd
 
 on boot
     write /dev/kmsg "ONEUI8_X6833B: boot trigger reached"
-    mkdir /metadata/st_8_boot 0755 root root
     write /proc/sys/vm/swappiness 100
     write /proc/sys/vm/watermark_scale_factor 20
     write /proc/sys/vm/vfs_cache_pressure 50

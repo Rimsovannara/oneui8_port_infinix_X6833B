@@ -314,6 +314,8 @@ def patch_props(
         "persist.debug.perfetto.persistent_sysui_tracing_for_bugreport": "0",
         "persist.traced.enable": "0",
         "persist.debug.dalvik.vm.jdwp.enabled": "0",
+        # MT6789 X6833B FRP partition is /dev/block/by-name/frp (not Samsung /dev/block/persistent)
+        "ro.frp.pst": "/dev/block/by-name/frp",
     }
     if is_64bit_only:
         sys_updates.update({
