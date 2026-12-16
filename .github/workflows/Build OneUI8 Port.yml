@@ -330,7 +330,7 @@ jobs:
             rm -f "$WORK_DIR/repacked/${part}.img"
           done
 
-          ZIP_NAME="OneUI8-${DONOR_PDA}-X6833B-Port-r${GITHUB_RUN_NUMBER}.zip"
+          ZIP_NAME="OneUI9-${DONOR_PDA}-X6833B-Port-r${GITHUB_RUN_NUMBER}.zip"
           (cd "$STAGE" && zip -0 -r "$OUT_DIR/$ZIP_NAME" META-INF images port_report.json)
           ls -lh "$OUT_DIR/$ZIP_NAME"
           (cd "$OUT_DIR" && sha256sum "$ZIP_NAME" > SHA256SUMS.txt && cat SHA256SUMS.txt)
@@ -385,12 +385,12 @@ jobs:
           fi
 
           cat > "$OUT_DIR/release_notes.md" <<EOF
-          ## Official Samsung One UI 8 Port (${DONOR_PDA}) for Infinix Note 30 (X6833B)
+          ## Official Samsung One UI 9.0 / Android 17 Port (${DONOR_PDA}) for Infinix Note 30 (X6833B)
 
           Built 100% directly from Samsung Official FUS (\`SM-A165F\` Galaxy A16 4G — exact 1:1 \`MT6789\` Helio G99 twin!) — zero third-party repacks.
 
-          - **Donor Firmware:** \`${DONOR_VER}\`
-          - **Target:** Infinix Note 30 (\`X6833B\` / Helio G99 \`MT6789\` / Stock Android 12 \`VNDK 31\` vendor)
+          - **Donor Firmware:** \`${DONOR_VER}\` (One UI 9.0 / Android 17 / SDK 37)
+          - **Target:** Infinix Note 30 (\`X6833B\` / Helio G99 \`MT6789\` / Stock XOS 14 \`VNDK 31\` / Linux \`5.10.209\`)
           - **Archive Size:** $((SZ / 1048576)) MiB
           - **Flash Note:** ${NOTE}
           EOF
@@ -400,5 +400,5 @@ jobs:
           fi
 
           gh release create "$TAG" "$ASSETS_DIR"/* \
-            --title "Official Samsung One UI 8 (${DONOR_PDA}) — X6833B r${GITHUB_RUN_NUMBER}" \
+            --title "Official Samsung One UI 9.0 / Android 17 (${DONOR_PDA}) — X6833B r${GITHUB_RUN_NUMBER}" \
             --notes-file "$OUT_DIR/release_notes.md"
