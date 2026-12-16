@@ -855,7 +855,7 @@ def sanitize_selinux_contexts_and_rc(work_dir: Path, repo_dir: Path, stats: dict
             plat_fc_lines.append(f"{sock_path}\tu:object_r:dnsproxyd_socket:s0")
             added_socket_contexts.append(sock_name)
         if not re.search(r"^/data/overlays\(", known_fc_text, flags=re.M):
-            plat_fc_lines.append("/data/overlays(/.*)?\tu:object_r:system_app_data_file:s0")
+            plat_fc_lines.append("/data/overlays(/.*)?\tu:object_r:misc_user_data_file:s0")
             added_socket_contexts.append("/data/overlays")
         if added_socket_contexts:
             write_lines(plat_fc, plat_fc_lines)
