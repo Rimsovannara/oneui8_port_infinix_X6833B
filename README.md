@@ -18,7 +18,7 @@
 | **Base Vendor** | Stock XOS 14 (`VNDK 31`, Linux `5.10.209`) |
 | **Partitions** | `system` (+ `optics`/`prism`), `product`, `system_ext` |
 | **GApps** | Full Official GMS + Play Store included |
-| **Status** | Live-verified on `X6833B` (`sys.boot_completed=1`, SELinux Enforcing, 0 crashes, `mtk-tpd` / `NVT-ts` touch, 90/120 Hz, 12-bit IPS LCD + ALS auto-brightness, Power sleep/wake, Wi-Fi `wlan0`, BT, Dual Camera, Audio, One UI Home & SecSetupWizard) |
+| **Status** | Live-verified on `X6833B` (`r14`, clean direct boot, `sys.boot_completed=1`, SELinux Enforcing, real battery `⚡100` / USB charging `online:4`, 0 SystemUI/QuickShare/scloud/audioserver crashes, True 120 Hz, `NVT-ts` touch, 12-bit IPS LCD + ALS, Wi-Fi, BT, Audio, One UI Home & SecSetupWizard) |
 
 ---
 
@@ -39,7 +39,12 @@
 - **Native `/optics` & `/prism` Integration:** Merges Samsung's CSC partitions directly into `system.img` root so regional configs and overlays load without fstab modifications.
 - **Non-Samsung TEE & RescueParty Safety:** Strips Knox, VaultKeeper, Proca, CASS, TIMA, Defex, HDM, FMM, `fabric_crypto`, `sveservice`, and `SamsungDeviceHealthManagerService` (`sdhms`) that crash on non-Samsung TrustZone/sysfs, keeping standard Android KeyMint intact.
 - **AArch64 `ISehVibrator` Fix:** Redirects 19 Samsung-only `ISehVibrator` null-dereference methods in `libvibratorservice.so` to compiled `HalWrapper::unsupported()` (preserving BTI) while keeping standard AOSP `IVibrator` working.
-- **SELinux Enforcing & Linux `5.10.209` Compatibility:** Patches `libutils.so` (`epoll_pwait2` → `epoll_pwait`), patches `libsurfaceflinger.so` (HWC 2.3), injects official `com.android.vndk.v31.apex`, reconciles `31.0.cil` + `genfscon`, adds Samsung init socket labels (`napproxyd`, `imsd`, `perfmond`, etc.), and grants `vendor.wifi.dualconcurrent.interface` `exported_system_prop`.
-- **X6833B Hardware Tuning:** Signed `X6833BFrameworkResOverlay.apk` (12-bit IPS LCD backlight curve, AOD off), `/system/usr/idc/mtk-tpd.idc`, `460 DPI`, Mali-G57 Skia Vulkan HWUI, and NXP HIDL 1.2 NFC fix.
+- **SELinux Enforcing & Linux `5.10.209` Compatibility:** Patches `libutils.so` (`epoll_pwait2` → `epoll_pwait`), patches `libsurfaceflinger.so` (HWC 2.3), injects official `com.android.vndk.v31.apex`, reconciles `31.0.cil` + `genfscon`, adds Samsung init socket labels + `user=oem_*` `seapp_contexts` (QuickShare/scloud/scpm), adds `audio_effects_sec.xml` (`audioserver`), maps `/dev/block/persistent` → `/dev/block/by-name/frp` (`ro.frp.pst`), and repacks EROFS with `-E noinline_data` for Linux 5.10 symlink compatibility.
+- **Real Battery & Charging Fix (`services.jar`):** Patches `BatteryService.processValuesLocked` to derive `mBatteryOnline` from `mPlugType` when non-Samsung MTK Health HAL reports `0`, eliminating `⚡0` and false "Not charging" popups.
+- **X6833B Hardware Tuning:** Signed `X6833BFrameworkResOverlay.apk` (12-bit IPS LCD backlight curve, AOD off), `/system/usr/idc/mtk-tpd.idc`, `460 DPI`, True 120 Hz SurfaceFlinger tuning, Mali-G57 Skia Vulkan HWUI, and NXP HIDL 1.2 NFC fix.
 
 </details>
+
+---
+
+*Port maintained and live-verified on real `X6833B` hardware by **RimSovannra**.*
