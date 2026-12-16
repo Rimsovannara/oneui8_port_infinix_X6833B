@@ -32,6 +32,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from patch_keystore2_seh import patch_keystore2_seh
 from patch_libutils_epoll import patch_libutils
 from patch_surfaceflinger_hwc import patch_surfaceflinger
 from patch_vibrator_seh import patch_vibrator_seh
@@ -1246,6 +1247,13 @@ def main() -> None:
         stats["vibrator_seh_patched"] = vib_patched
     else:
         stats["vibrator_seh_patched"] = []
+    ks2_bin = args.work_dir / "system" / "system" / "bin" / "keystore2"
+    if ks2_bin.exists():
+        ks2_patched = patch_keystore2_seh(ks2_bin)
+        log(f"Patched Samsung keystore2 get_rot_value() ISehKeyMintExtension panic: {ks2_patched}")
+        stats["keystore2_seh_patched"] = ks2_patched
+    else:
+        stats["keystore2_seh_patched"] = False
     install_x6833b_overlays(args.work_dir, args.repo_dir, args.build_tools_dir, stats)
 
     extra_fs, extra_fc = load_extra_metadata(args.work_dir, merged_extra)
