@@ -87,6 +87,15 @@ on post-fs
 on post-fs-data
     write /dev/kmsg "ONEUI8_X6833B: post-fs-data reached"
     symlink /dev/block/by-name/frp /dev/block/persistent
+    # Samsung Galaxy Themes (com.samsung.android.themecenter) SQLite DB & overlay dirs
+    mkdir /data/overlays 0775 system system
+    mkdir /data/overlays/preferences 0775 system system
+    mkdir /data/overlays/currentstyle 0775 system system
+    mkdir /data/overlays/style 0775 system system
+    mkdir /data/overlays/jsonfiles 0775 system system
+    mkdir /data/overlays/jsonfiles/trialjson 0775 system system
+    mkdir /data/overlays/jsonfiles/userjson 0775 system system
+    restorecon_recursive /data/overlays
     setprop persist.sys.usb.config mtp,adb
     setprop sys.usb.config mtp,adb
     start adbd

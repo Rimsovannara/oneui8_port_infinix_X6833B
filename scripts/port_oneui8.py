@@ -854,9 +854,12 @@ def sanitize_selinux_contexts_and_rc(work_dir: Path, repo_dir: Path, stats: dict
                 continue
             plat_fc_lines.append(f"{sock_path}\tu:object_r:dnsproxyd_socket:s0")
             added_socket_contexts.append(sock_name)
+        if not re.search(r"^/data/overlays\(", known_fc_text, flags=re.M):
+            plat_fc_lines.append("/data/overlays(/.*)?\tu:object_r:system_app_data_file:s0")
+            added_socket_contexts.append("/data/overlays")
         if added_socket_contexts:
             write_lines(plat_fc, plat_fc_lines)
-            log(f"Added {len(added_socket_contexts)} missing init socket context(s) to plat_file_contexts: {added_socket_contexts}")
+            log(f"Added {len(added_socket_contexts)} missing context(s) to plat_file_contexts: {added_socket_contexts}")
 
     # Ensure Samsung framework-written vendor/system properties missing from X6833B vendor_property_contexts
     # are writable by system_server under SELinux Enforcing (prevents SemWifiApChipInfo RuntimeException crash!).
@@ -1146,6 +1149,44 @@ def patch_battery_online_in_services(work_dir: Path, apktool_jar: Path | None, s
             f"    :cond_x6833b_online_ok"
         )
         bs_smali.write_text(src[: m.start()] + inject + src[m.end() :], encoding="utf-8")
+
+        # Disable Samsung KnoxGuardSeService ("Your phone is locked because Device Services
+        # was uninstalled without authorization" KNOXGUARD lockscreen when KnoxGuard APK is pruned):
+        # 1) Skip StartKnoxGuard in SystemServer (same branch Samsung uses for FactoryBinary).
+        # 2) Stub KnoxGuard Utils.setRemoteLockToLockscreen(..., Z)V -> return-void.
+        kg_disabled = False
+        sys_srv_smali = dec_dir / "smali" / "com" / "android" / "server" / "SystemServer.smali"
+        if sys_srv_smali.is_file():
+            ss_src = sys_srv_smali.read_text(encoding="utf-8")
+            kg_rx = re.compile(
+                r'(    if-nez v\d+, (?P<lbl>:cond_\w+)\s+const-string(?:/jumbo)? v\d+, "StartKnoxGuard")'
+            )
+            m_kg = kg_rx.search(ss_src)
+            if m_kg:
+                lbl = m_kg.group("lbl")
+                patched_block = re.sub(
+                    r"^    if-nez v\d+, :cond_\w+",
+                    f"    goto/16 {lbl}",
+                    m_kg.group(1),
+                    count=1,
+                )
+                sys_srv_smali.write_text(
+                    ss_src[: m_kg.start()] + patched_block + ss_src[m_kg.end() :],
+                    encoding="utf-8",
+                )
+                kg_disabled = True
+        for kg_utils in dec_dir.glob("smali*/com/samsung/android/knoxguard/service/utils/Utils.smali"):
+            ku_src = kg_utils.read_text(encoding="utf-8")
+            lock_rx = re.compile(
+                r"(\.method public static setRemoteLockToLockscreen\([^)]+Landroid/os/Bundle;Z\)V\s+\.locals \d+\s+)(.*?)(\.end method)",
+                flags=re.S,
+            )
+            if lock_rx.search(ku_src):
+                ku_src = lock_rx.sub(r"\1    return-void\n\3", ku_src, count=1)
+                kg_utils.write_text(ku_src, encoding="utf-8")
+                kg_disabled = True
+        stats["knoxguard_disabled"] = kg_disabled
+        log(f"Disabled Samsung KnoxGuardSeService lockscreen in services.jar: {kg_disabled}")
 
         subprocess.run(
             ["java", "-jar", str(apktool_jar), "b", "-f", "-o", str(rebuilt_jar), str(dec_dir)],
